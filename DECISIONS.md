@@ -160,7 +160,6 @@ Why: `argparse` keeps the CLI dependency-free and the help text comes free. An i
 ## Static HTML report from a pure render function
 
 Date: 2026-11-24
-
 Choice: `render_report` in `src/judgecheck/cli.py` is a pure function: it takes a list of `TraceResult` values plus the pass count, total, and Wilson interval bounds, and returns the full report as an HTML string. It does no I/O and makes no LLM calls. The CLI writes that string to the output path with `Path.write_text`. The report is a single self-contained HTML file with inline CSS: a summary table (total traces, passes, pass rate, and the Wilson 95 percent interval) and one row per trace with its trace id, PASS or FAIL verdict, and rationale. Trace ids and rationales are HTML-escaped before they are inserted.
 
 Alternatives considered:
@@ -171,3 +170,18 @@ Alternatives considered:
 - Building the HTML inside `main` alongside the file write. That would mix rendering with I/O and make the markup untestable without running the whole CLI. A pure function can be tested by calling it and checking the string.
 
 Why: a pure render function is testable in isolation, including the escaping of trace content, and it keeps the CLI thin: load traces, run the judge, render, write. Static HTML needs no server and no JavaScript, so the report works as a file on disk and stays readable years later. Escaping keeps trace content from breaking the markup or injecting HTML into the report.
+
+## Packaging with hatchling and a console script
+
+Date: 2026-12-05
+
+Choice: judgecheck ships as a hatchling-built package with a `console_scripts` entry point, `judgecheck = "judgecheck.cli:main"`, so `pip install .` puts a `judgecheck` command on PATH. The project metadata in `pyproject.toml` names the MIT license and points at the README as the long description. Users install from the repo with `pip install git+https://github.com/HridaySainathuni/judgecheck.git` or from a local checkout with `pip install .`.
+
+Alternatives considered:
+
+- Running the CLI only as a module with `python -m judgecheck.cli`. That works, but it makes the user remember the module path and it only works from a checkout, not from an installed package.
+- Publishing to PyPI so `pip install judgecheck` works. That is the natural next step once the package is stable, but it needs an account, a release workflow, and a versioning decision the project does not need yet. Installing from the repo works today with no new accounts.
+- setuptools instead of hatchling. Hatchling is already the build backend chosen in Milestone 1, it needs no extra configuration for the src layout, and switching backends for this milestone would add churn with no benefit.
+- A click or typer based CLI entry point. The CLI is already argparse with `main` returning an exit code, which is exactly the shape a console script needs, so no CLI rewrite is required.
+
+Why: the console script turns the CLI from a developer command into a user command: install, then run `judgecheck`. Hatchling already builds the package, so the entry point is a few lines of config, not a new build system. The README install section documents both install routes, and the fresh-venv install check in this milestone verifies the whole path end to end.

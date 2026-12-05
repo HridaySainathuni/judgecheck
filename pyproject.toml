@@ -6,8 +6,13 @@ build-backend = "hatchling.build"
 name = "judgecheck"
 version = "0.1.0"
 description = "LLM eval reliability toolkit: catch misleading judge scores with perturbation tests, agreement checks, and confidence intervals."
+readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = ["anthropic"]
+
+[project.scripts]
+judgecheck = "judgecheck.cli:main"
 
 [project.optional-dependencies]
 dev = [
