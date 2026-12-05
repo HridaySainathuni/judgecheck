@@ -6,15 +6,38 @@ An LLM judge can score a de-identified response as a bad answer and sound confid
 
 ## Status
 
-Milestone 5 is in progress: the CLI and static HTML report are built. The CLI judges the traces in a JSONL file with the `RelevanceJudge` and writes a self-contained HTML report with a summary table and one row per trace.
+Milestone 6 is done: the package installs with pip and the CLI runs as the installed `judgecheck` command.
 
 ## Install
 
+Install from the repo:
+
 ```bash
-pip install judgecheck
+pip install git+https://github.com/HridaySainathuni/judgecheck.git
+```
+
+Or clone it and install from a local checkout:
+
+```bash
+git clone https://github.com/HridaySainathuni/judgecheck.git
+cd judgecheck
+pip install .
 ```
 
 Requires Python 3.12 or newer.
+
+After install, the `judgecheck` command is on your PATH. Check it with:
+
+```bash
+judgecheck --help
+```
+
+Judge a JSONL trace file and write an HTML report with:
+
+```bash
+export ANTHROPIC_API_KEY=...
+judgecheck traces.jsonl report.html
+```
 
 ## Quick example
 
@@ -112,7 +135,7 @@ Judge a JSONL trace file from the command line and get a static HTML report:
 
 ```bash
 export ANTHROPIC_API_KEY=...
-python -m judgecheck.cli traces.jsonl report.html
+judgecheck traces.jsonl report.html
 ```
 
 The CLI takes two positional arguments: the JSONL trace file and the path of the HTML report to write. It runs the `RelevanceJudge` over every trace, counts the passes, computes the pass rate with a Wilson 95 percent interval, and writes the report. It exits 0 on success.
