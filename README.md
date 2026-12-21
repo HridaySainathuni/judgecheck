@@ -39,6 +39,16 @@ export ANTHROPIC_API_KEY=...
 judgecheck traces.jsonl report.html
 ```
 
+## Worked example
+
+See [examples/](examples/README.md) for a worked example that runs
+offline with no API key: six sample traces, labelled sample, and a
+script that judges them and writes an HTML report.
+
+```bash
+python examples/run_example.py
+```
+
 ## Quick example
 
 Each line of a JSONL trace file is one JSON object with `trace_id`, `messages`, and `output`:
