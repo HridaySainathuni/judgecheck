@@ -185,3 +185,18 @@ Alternatives considered:
 - A click or typer based CLI entry point. The CLI is already argparse with `main` returning an exit code, which is exactly the shape a console script needs, so no CLI rewrite is required.
 
 Why: the console script turns the CLI from a developer command into a user command: install, then run `judgecheck`. Hatchling already builds the package, so the entry point is a few lines of config, not a new build system. The README install section documents both install routes, and the fresh-venv install check in this milestone verifies the whole path end to end.
+
+## Offline worked example with labelled sample traces
+
+Date: 2026-12-20
+
+Choice: `examples/` holds six sample traces in `sample_traces.jsonl`, a runnable `run_example.py`, and a README. Every sample trace is labelled sample in its trace id (`sample-001` and so on), its model (`sample-model`), and its metadata (`"sample": true`), so sample data can never be mistaken for a real model run. The script runs fully offline with no API key: it injects a deterministic sample judge into the CLI `main`, which passes a trace when the output contains one of the `expected_terms` in that sample trace's metadata. The generated `examples/sample_report.html` is gitignored, and tests in `tests/test_examples.py` load the sample traces through the real JSONL loader and run the script as a subprocess with no `ANTHROPIC_API_KEY` in the environment.
+
+Alternatives considered:
+
+- Running the example with the real `RelevanceJudge`. That needs an API key and network access, so a first-time reader could not run it, and the verdicts would change between runs.
+- Committing a pre-generated report HTML file. It goes stale the moment the report format changes, and a reader learns more from generating it.
+- Unlabelled realistic traces. They would read like real eval data and could be quoted as results, which sample data must never be.
+- Shipping the example inside the package as a module. Examples are for readers of the repo, not for installed users, so they stay out of the wheel.
+
+Why: the injectable judge in the CLI exists exactly for this. A deterministic sample judge makes the first run free, offline, and reproducible, and its limits are documented in `examples/README.md`: it checks expected terms only, so `sample-005` passes even though its output invents a claim, which is the kind of failure the real grounding judge exists to catch. Labelling every record as sample keeps the honesty rule that sample numbers are never presented as measured results.
