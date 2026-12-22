@@ -166,6 +166,32 @@ Wilson 95% interval: 0.095 – 0.905
 
 For library use, `main` in `judgecheck.cli` accepts a judge to run instead of the default `RelevanceJudge`, and `render_report` is a pure function that takes the per-trace results and the summary numbers and returns the report as an HTML string. See DECISIONS.md for why the CLI is built this way.
 
+## GitHub Action
+
+Run judgecheck in CI with the composite action at the root of this repo. It judges a JSONL trace file, posts the pass rate and per-trace verdicts to the job step summary, writes the HTML report, and fails the step when the pass rate is below the threshold:
+
+```yaml
+- uses: actions/checkout@v4
+- name: Judge traces
+  uses: HridaySainathuni/judgecheck@main
+  with:
+    trace-file: traces.jsonl
+    threshold: "0.8"
+    anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+Inputs:
+
+- `trace-file` (required): path to the JSONL trace file to judge.
+- `threshold` (default `"0.8"`): minimum pass rate as a fraction between 0 and 1. Meeting it exactly passes. An empty trace file always fails, since zero traces is no evidence.
+- `report-path` (default `judgecheck-report.html`): where the HTML report is written. The report is written even when the step fails, so upload it with `if: always()` to keep it.
+- `python-version` (default `"3.12"`): Python version to run with.
+- `anthropic-api-key`: pass a secret as above, or leave it out when `ANTHROPIC_API_KEY` is already set in the job environment.
+
+Outputs: `passes`, `total`, and `pass-rate`, for later steps to read.
+
+A full example workflow, including uploading the report as an artifact, is in [examples/github-action-workflow.yml](examples/github-action-workflow.yml). Copy it to `.github/workflows/` in the repo that holds your traces.
+
 ## What it will do
 
 - Ingest traces from OpenTelemetry and JSONL files and from LangSmith exports.

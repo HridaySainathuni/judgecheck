@@ -1,0 +1,32 @@
+# Example workflow: run judgecheck on a trace file in CI.
+#
+# Copy this file to .github/workflows/ in the repo that holds your
+# traces, point trace-file at your JSONL trace file, and add an
+# ANTHROPIC_API_KEY secret to that repo. The step posts the pass rate
+# to the job summary and fails when it drops below the threshold.
+# The HTML report is uploaded as an artifact even when the step
+# fails, so a failing run still leaves its evidence behind.
+name: judgecheck
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  judgecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Judge traces
+        id: judgecheck
+        uses: HridaySainathuni/judgecheck@main
+        with:
+          trace-file: traces.jsonl
+          threshold: "0.8"
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Upload judgecheck report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: judgecheck-report
+          path: judgecheck-report.html

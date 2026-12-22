@@ -200,3 +200,18 @@ Alternatives considered:
 - Shipping the example inside the package as a module. Examples are for readers of the repo, not for installed users, so they stay out of the wheel.
 
 Why: the injectable judge in the CLI exists exactly for this. A deterministic sample judge makes the first run free, offline, and reproducible, and its limits are documented in `examples/README.md`: it checks expected terms only, so `sample-005` passes even though its output invents a claim, which is the kind of failure the real grounding judge exists to catch. Labelling every record as sample keeps the honesty rule that sample numbers are never presented as measured results.
+
+## Composite GitHub Action with a pass-rate threshold
+
+Date: 2026-12-22
+
+Choice: `action.yml` at the repo root is a composite action, so other repos run it as `uses: HridaySainathuni/judgecheck@main`. It sets up Python, installs judgecheck from the action checkout (`github.action_path`), and runs `python -m judgecheck.github_action` on the `trace-file` input. That module judges the traces with the default `RelevanceJudge`, writes the HTML report, appends a Markdown summary (pass rate, threshold, Wilson interval, per-trace verdicts) to `GITHUB_STEP_SUMMARY`, writes `passes` / `total` / `pass-rate` to `GITHUB_OUTPUT`, and exits 1 when the pass rate is below the `threshold` input. The threshold is a fraction between 0 and 1, meeting it exactly passes, and an empty trace file always fails. The report, summary, and outputs are written before the exit code is decided. Inputs reach the shell through environment variables, not string interpolation, and an empty `anthropic-api-key` input leaves a job-level `ANTHROPIC_API_KEY` untouched. `examples/github-action-workflow.yml` is a copyable example workflow; it lives in `examples/`, not `.github/workflows/`, so it does not run in this repo and need a secret here.
+
+Alternatives considered:
+
+- A Docker action. It would pin the environment, but it needs an image build on every run or a published image to maintain, and the package already installs with pip in seconds.
+- A JavaScript action. It would mean a second implementation of the threshold and summary logic outside the Python package, where the tests could not reach it offline.
+- Putting the threshold check in the workflow YAML, for example comparing an output in a later step. Every user would copy that logic, and the step summary would need a second tool to format.
+- Accepting the threshold as a percent, such as `80`. A fraction matches the `pass-rate` output and the Wilson interval, and values above 1 are rejected with an error instead of silently failing every run.
+
+Why: the threshold and summary logic stays in the Python package as pure functions (`meets_threshold`, `format_step_summary`) with an injectable judge, so the whole slice is tested offline with temporary files standing in for the runner's summary and output files. Failing below the threshold is the point of running an eval in CI, and writing the evidence before failing means a red run still shows which traces failed and by how much.
