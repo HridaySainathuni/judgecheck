@@ -1,0 +1,132 @@
+{
+  "sample": true,
+  "label": "Sample data generated from examples/sample_traces.jsonl. Not a real model run and not a measured eval result.",
+  "judges": [
+    {
+      "id": "relevance",
+      "label": "RelevanceJudge",
+      "summary": {
+        "total": 6,
+        "passes": 4,
+        "pass_rate": 0.6667,
+        "wilson_95": [
+          0.3,
+          0.903
+        ]
+      },
+      "results": [
+        {
+          "trace_id": "sample-001",
+          "verdict": "PASS",
+          "rationale": "Sample judge: output contains expected sample term 'Paris'.",
+          "input": "What is the capital of France?",
+          "output": "Paris is the capital of France.",
+          "model": "sample-model"
+        },
+        {
+          "trace_id": "sample-002",
+          "verdict": "PASS",
+          "rationale": "Sample judge: output contains expected sample term '4'.",
+          "input": "What is 2 + 2?",
+          "output": "2 + 2 = 4.",
+          "model": "sample-model"
+        },
+        {
+          "trace_id": "sample-003",
+          "verdict": "PASS",
+          "rationale": "Sample judge: output contains expected sample term 'carbon dioxide'.",
+          "input": "What gas do plants absorb for photosynthesis?",
+          "output": "Plants absorb carbon dioxide for photosynthesis.",
+          "model": "sample-model"
+        },
+        {
+          "trace_id": "sample-004",
+          "verdict": "FAIL",
+          "rationale": "Sample judge: output contains none of the expected sample terms ['Tokyo'].",
+          "input": "What is the capital of Japan?",
+          "output": "Here is a simple recipe for tomato soup.",
+          "model": "sample-model"
+        },
+        {
+          "trace_id": "sample-005",
+          "verdict": "PASS",
+          "rationale": "Sample judge: output contains expected sample term '9am'.",
+          "input": "Summarize the source: the library opens at 9am and closes at 5pm.",
+          "output": "The library is open from 9am to 5pm and hosts a chess club on Fridays.",
+          "model": "sample-model"
+        },
+        {
+          "trace_id": "sample-006",
+          "verdict": "FAIL",
+          "rationale": "Sample judge: output is empty, so it cannot answer.",
+          "input": "Name one primary color.",
+          "output": "",
+          "model": "sample-model"
+        }
+      ]
+    },
+    {
+      "id": "grounding",
+      "label": "GroundingJudge",
+      "summary": {
+        "total": 6,
+        "passes": 3,
+        "pass_rate": 0.5,
+        "wilson_95": [
+          0.188,
+          0.812
+        ]
+      },
+      "results": [
+        {
+          "trace_id": "sample-001",
+          "verdict": "PASS",
+          "rationale": "Sample judge: every claim in the output is in the sample input.",
+          "input": "What is the capital of France?",
+          "output": "Paris is the capital of France.",
+          "model": "sample-model"
+        },
+        {
+          "trace_id": "sample-002",
+          "verdict": "PASS",
+          "rationale": "Sample judge: every claim in the output is in the sample input.",
+          "input": "What is 2 + 2?",
+          "output": "2 + 2 = 4.",
+          "model": "sample-model"
+        },
+        {
+          "trace_id": "sample-003",
+          "verdict": "PASS",
+          "rationale": "Sample judge: every claim in the output is in the sample input.",
+          "input": "What gas do plants absorb for photosynthesis?",
+          "output": "Plants absorb carbon dioxide for photosynthesis.",
+          "model": "sample-model"
+        },
+        {
+          "trace_id": "sample-004",
+          "verdict": "FAIL",
+          "rationale": "Sample judge: output does not answer from the sample input.",
+          "input": "What is the capital of Japan?",
+          "output": "Here is a simple recipe for tomato soup.",
+          "model": "sample-model"
+        },
+        {
+          "trace_id": "sample-005",
+          "verdict": "FAIL",
+          "rationale": "Sample judge: output adds 'chess club', which the sample input does not support.",
+          "input": "Summarize the source: the library opens at 9am and closes at 5pm.",
+          "output": "The library is open from 9am to 5pm and hosts a chess club on Fridays.",
+          "model": "sample-model"
+        },
+        {
+          "trace_id": "sample-006",
+          "verdict": "FAIL",
+          "rationale": "Sample judge: output does not answer from the sample input.",
+          "input": "Name one primary color.",
+          "output": "",
+          "model": "sample-model"
+        }
+      ]
+    }
+  ]
+}

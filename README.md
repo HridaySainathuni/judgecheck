@@ -192,6 +192,16 @@ Outputs: `passes`, `total`, and `pass-rate`, for later steps to read.
 
 A full example workflow, including uploading the report as an artifact, is in [examples/github-action-workflow.yml](examples/github-action-workflow.yml). Copy it to `.github/workflows/` in the repo that holds your traces.
 
+## Dashboard
+
+A React + Redux Toolkit trace explorer lives in [dashboard/](dashboard/README.md). It loads a sample report fixture generated from the sample traces, with judge selection and text and verdict filtering over Redux state. The fixture is sample data, not a measured eval result. Run it with:
+
+```bash
+cd dashboard
+npm ci
+npm run dev
+```
+
 ## What it will do
 
 - Ingest traces from OpenTelemetry and JSONL files and from LangSmith exports.
