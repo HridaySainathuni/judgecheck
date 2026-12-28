@@ -32,10 +32,12 @@ export default function App() {
       <h1>judgecheck dashboard</h1>
       {report.sample && <p role="note">{report.label}</p>}
 
-      <section aria-label="Filters">
-        <label>
+      <section aria-labelledby="filters-heading">
+        <h2 id="filters-heading">Filters</h2>
+        <label htmlFor="judge-select">
           Judge{' '}
           <select
+            id="judge-select"
             value={selectedJudgeId ?? ''}
             onChange={(event) => dispatch(judgeSelected(event.target.value))}
           >
@@ -46,18 +48,24 @@ export default function App() {
             ))}
           </select>
         </label>{' '}
-        <label>
+        <label htmlFor="trace-search">
           Search traces{' '}
           <input
+            id="trace-search"
             type="search"
             value={textFilter}
             onChange={(event) => dispatch(textFilterChanged(event.target.value))}
             placeholder="trace id, input, output, rationale"
+            aria-describedby="trace-search-hint"
           />
         </label>{' '}
-        <label>
+        <span id="trace-search-hint">
+          Matches trace id, input, output, and rationale.
+        </span>{' '}
+        <label htmlFor="verdict-select">
           Verdict{' '}
           <select
+            id="verdict-select"
             value={verdictFilter}
             onChange={(event) => dispatch(verdictFilterChanged(event.target.value))}
           >
@@ -71,8 +79,8 @@ export default function App() {
         </button>
       </section>
 
-      <section aria-label="Results summary">
-        <h2>Summary</h2>
+      <section aria-labelledby="summary-heading">
+        <h2 id="summary-heading">Summary</h2>
         <ul>
           <li>Total traces: {summary.total}</li>
           <li>Passes: {summary.passes}</li>
@@ -83,26 +91,35 @@ export default function App() {
               ? `${summary.wilson95[0].toFixed(3)} – ${summary.wilson95[1].toFixed(3)}`
               : 'n/a'}
           </li>
-          <li>
+          <li aria-live="polite">
             Showing {summary.shown} of {summary.total} traces ({summary.shownPasses} PASS,{' '}
             {summary.shownFails} FAIL)
           </li>
         </ul>
       </section>
 
-      <section aria-label="Traces">
-        <h2>Traces</h2>
+      <section aria-labelledby="traces-heading">
+        <h2 id="traces-heading">Traces</h2>
         {results.length === 0 ? (
-          <p>No traces match the current filters.</p>
+          <div role="status">
+            <p>No traces match the current filters.</p>
+            <p>Try a different search or verdict, or clear the filters to see every trace.</p>
+            <button type="button" onClick={() => dispatch(filtersCleared())}>
+              Clear filters and show all traces
+            </button>
+          </div>
         ) : (
           <table>
+            <caption>
+              Traces for the selected judge matching the current filters
+            </caption>
             <thead>
               <tr>
-                <th>Trace id</th>
-                <th>Verdict</th>
-                <th>Input</th>
-                <th>Output</th>
-                <th>Rationale</th>
+                <th scope="col">Trace id</th>
+                <th scope="col">Verdict</th>
+                <th scope="col">Input</th>
+                <th scope="col">Output</th>
+                <th scope="col">Rationale</th>
               </tr>
             </thead>
             <tbody>

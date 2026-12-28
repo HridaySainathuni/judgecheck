@@ -202,6 +202,39 @@ npm ci
 npm run dev
 ```
 
+Then open the URL Vite prints. No screenshot is committed: the only
+report the dashboard can load today is the labelled sample fixture, so a
+screenshot would show sample numbers that could be quoted out of context
+as if they were a measured eval. What the page shows instead, top to
+bottom:
+
+- The heading `judgecheck dashboard` and a note naming the data as
+  sample data generated from `examples/sample_traces.jsonl`, not a real
+  model run.
+- A Filters section: a Judge select (RelevanceJudge or GroundingJudge
+  sample results), a Search traces box matching trace id, input, output,
+  and rationale, a Verdict select (All, PASS, or FAIL), and a Clear
+  filters button.
+- A Summary section for the selected judge: total traces, passes, pass
+  rate, the Wilson 95% interval, and how many traces the current filters
+  show. For the sample fixture that reads 6 total traces and, for
+  RelevanceJudge, 4 passes at a 66.7% pass rate. Those are sample
+  numbers from deterministic sample rules, not a measured result.
+- A Traces table with one row per matching trace: trace id, PASS or
+  FAIL verdict, input, output, and rationale. When no trace matches, the
+  table is replaced by an empty state saying so, with a button that
+  clears the filters and shows every trace again.
+
+Usage: pick a judge to switch the summary and rows, type in the search
+box or pick a verdict to narrow the rows, and clear the filters to get
+all six sample traces back. Every control has a label, the sections are
+named regions, and the table has a caption and column headers, so the
+page works with a keyboard and a screen reader. Loading a real report
+file is not done yet: the Python CLI writes a static HTML report, not
+JSON, so there is no real report JSON to load. See
+[dashboard/README.md](dashboard/README.md) for the fixture shape and how
+to regenerate it.
+
 ## What it will do
 
 - Ingest traces from OpenTelemetry and JSONL files and from LangSmith exports.

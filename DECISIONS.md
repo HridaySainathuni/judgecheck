@@ -229,3 +229,40 @@ Alternatives considered:
 - Plain React state with no Redux. The slice exists to build real Redux state management: one slice, actions for judge selection and filtering, and selectors the component reads through `useSelector`.
 
 Why: the fixture keeps the dashboard honest and reproducible. Verdicts come from deterministic sample rules documented in the generator script, every record is labelled sample, and `sample-005` passes relevance while failing grounding, which shows why judge selection matters. Nothing in the dashboard presents sample numbers as measured results, and no resume claim about Redux follows until this is merged.
+
+## Dashboard docs describe the page in words, with labelled controls
+
+Date: 2026-12-27
+
+Choice: the root README and `dashboard/README.md` describe what the
+dashboard shows in words and document usage step by step, with no
+committed screenshot. The dashboard gains explicit accessibility labels:
+`htmlFor` and `id` on every filter control, a described search hint,
+sections named by their headings, a table caption with `scope="col"`
+headers, a politely announced showing line, and an empty state that is a
+status region with its own clear-filters button. Component tests cover
+the empty state (no table, 0 of 6 showing, clearing from the empty state
+restores every trace) and the labels. Adding a dashboard job to
+`.github/workflows/ci.yml` was attempted in the same slice and refused
+by the GitHub App integration (403 on the workflow file), so CI still
+runs only the Python job and the dashboard tests run locally for now.
+
+Alternatives considered:
+
+- Committing a screenshot of the dashboard. The only report it can load
+  is the labelled sample fixture, so a screenshot would put sample
+  numbers in an image that can be quoted without the sample label. A
+  text description cannot be cropped away from its context and stays
+  current when the layout changes.
+- Leaving dashboard tests out of CI by choice. They passed locally when
+  the dashboard landed, but nothing would catch a regression in the
+  empty state or labels on the next change. The workflow edit needs a
+  route with workflow permission; it stays an open item, not a decision
+  to skip CI.
+
+Why: the dashboard is still a sample-fixture explorer, and its docs
+should say exactly that while still telling a reader how to run and use
+it. Naming the controls and regions makes the page usable with a
+keyboard and screen reader, and the component tests keep those labels
+and the empty state from silently regressing when run locally. Loading a real report JSON
+remains the next dashboard step, after a JSON export exists.
