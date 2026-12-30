@@ -107,3 +107,61 @@ describe('dashboard', () => {
     }
   });
 });
+
+describe('loading a real report file', () => {
+  const exportedReport = {
+    schema: 'judgecheck.report',
+    schema_version: 1,
+    sample: false,
+    judges: [
+      {
+        id: 'relevance',
+        label: 'RelevanceJudge',
+        summary: { total: 1, passes: 1, pass_rate: 1, wilson_95: [0.207, 1] },
+        results: [
+          {
+            trace_id: 'real-1',
+            verdict: 'PASS',
+            rationale: 'Answers the question.',
+            input: 'Capital?',
+            output: 'Paris.',
+            model: 'some-model',
+          },
+        ],
+      },
+    ],
+  };
+
+  it('loads an exported JSON report through the file input', async () => {
+    renderApp();
+    const file = new File([JSON.stringify(exportedReport)], 'report.json', {
+      type: 'application/json',
+    });
+    fireEvent.change(screen.getByLabelText(/load report json/i), {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByText('real-1')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/loaded report file/i);
+    expect(screen.getByRole('note')).not.toHaveTextContent(/sample data/i);
+    expect(screen.getByText('Total traces: 1')).toBeInTheDocument();
+    expect(screen.queryByText('sample-001')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /back to sample data/i }));
+    expect(screen.getByText('sample-001')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/sample data/i);
+  });
+
+  it('shows an error and keeps the sample for an invalid file', async () => {
+    renderApp();
+    const file = new File(['not json'], 'report.json', {
+      type: 'application/json',
+    });
+    fireEvent.change(screen.getByLabelText(/load report json/i), {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not be read/i);
+    expect(screen.getByText('sample-001')).toBeInTheDocument();
+  });
+});

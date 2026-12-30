@@ -2,8 +2,12 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
   filtersCleared,
   judgeSelected,
+  reportLoadFailed,
+  reportLoaded,
+  reportResetToSample,
   selectFilteredResults,
   selectJudges,
+  selectLoadError,
   selectReport,
   selectResultsSummary,
   selectSelectedJudgeId,
@@ -26,11 +30,66 @@ export default function App() {
   const verdictFilter = useSelector(selectVerdictFilter);
   const results = useSelector(selectFilteredResults);
   const summary = useSelector(selectResultsSummary);
+  const loadError = useSelector(selectLoadError);
+
+  function handleReportFile(event) {
+    const file = event.target.files?.[0];
+    // Allow picking the same file again after a failed load.
+    event.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        dispatch(reportLoaded(JSON.parse(String(reader.result))));
+      } catch {
+        dispatch(
+          reportLoadFailed(
+            'That file could not be read as JSON. Export one with: ' +
+              'judgecheck traces.jsonl report.html --json report.json',
+          ),
+        );
+      }
+    };
+    reader.onerror = () =>
+      dispatch(reportLoadFailed('That file could not be read. Try picking it again.'));
+    reader.readAsText(file);
+  }
 
   return (
     <main>
       <h1>judgecheck dashboard</h1>
-      {report.sample && <p role="note">{report.label}</p>}
+      {report.sample ? (
+        <p role="note">{report.label}</p>
+      ) : (
+        <p role="note">
+          Showing a loaded report file{report.label ? `: ${report.label}` : ''}. This is
+          not the sample fixture.
+        </p>
+      )}
+
+      <section aria-labelledby="load-heading">
+        <h2 id="load-heading">Load a report</h2>
+        <label htmlFor="report-file">
+          Load report JSON{' '}
+          <input
+            id="report-file"
+            type="file"
+            accept="application/json,.json"
+            onChange={handleReportFile}
+            aria-describedby="report-file-hint"
+          />
+        </label>{' '}
+        <span id="report-file-hint">
+          A judgecheck JSON report, exported with judgecheck traces.jsonl report.html
+          --json report.json. The file stays in your browser.
+        </span>{' '}
+        {!report.sample && (
+          <button type="button" onClick={() => dispatch(reportResetToSample())}>
+            Back to sample data
+          </button>
+        )}
+        {loadError && <p role="alert">{loadError}</p>}
+      </section>
 
       <section aria-labelledby="filters-heading">
         <h2 id="filters-heading">Filters</h2>

@@ -92,3 +92,87 @@ describe('trace selectors', () => {
     expect(judge.summary.passes).toBe(3);
   });
 });
+
+import {
+  reportLoadFailed,
+  reportLoaded,
+  reportResetToSample,
+  selectLoadError,
+  validateReport,
+} from './tracesSlice.js';
+
+const realReport = {
+  schema: 'judgecheck.report',
+  schema_version: 1,
+  sample: false,
+  judges: [
+    {
+      id: 'relevance',
+      label: 'RelevanceJudge',
+      summary: { total: 2, passes: 1, pass_rate: 0.5, wilson_95: [0.095, 0.905] },
+      results: [
+        {
+          trace_id: 'real-1',
+          verdict: 'PASS',
+          rationale: 'Answers the question.',
+          input: 'Capital?',
+          output: 'Paris.',
+          model: 'some-model',
+        },
+        {
+          trace_id: 'real-2',
+          verdict: 'FAIL',
+          rationale: 'Does not answer.',
+          input: 'Capital?',
+          output: 'Soup.',
+          model: null,
+        },
+      ],
+    },
+  ],
+};
+
+describe('loading a real report', () => {
+  it('accepts an exported report and resets selection and filters', () => {
+    const state = stateWith([
+      judgeSelected('grounding'),
+      textFilterChanged('paris'),
+      verdictFilterChanged('FAIL'),
+      reportLoaded(realReport),
+    ]);
+    expect(state.traces.report.sample).toBe(false);
+    expect(state.traces.selectedJudgeId).toBe('relevance');
+    expect(state.traces.textFilter).toBe('');
+    expect(state.traces.verdictFilter).toBe('ALL');
+    expect(selectLoadError(state)).toBeNull();
+    expect(selectFilteredResults(state).map((r) => r.trace_id)).toEqual([
+      'real-1',
+      'real-2',
+    ]);
+    expect(selectResultsSummary(state).total).toBe(2);
+  });
+
+  it('rejects a wrong schema or version and keeps the current report', () => {
+    expect(validateReport(realReport)).toBeNull();
+    expect(validateReport({ ...realReport, schema: 'other' })).toMatch(/schema/);
+    expect(validateReport({ ...realReport, schema_version: 2 })).toMatch(
+      /schema_version 2/,
+    );
+    expect(validateReport({ ...realReport, judges: [] })).toMatch(/no judges/);
+    expect(validateReport(null)).toMatch(/not a judgecheck report/);
+
+    const state = stateWith([reportLoaded({ ...realReport, schema_version: 99 })]);
+    expect(state.traces.report.sample).toBe(true);
+    expect(selectLoadError(state)).toMatch(/schema_version 99/);
+  });
+
+  it('records a load failure and can reset back to the labelled sample', () => {
+    const failed = stateWith([reportLoadFailed('not JSON')]);
+    expect(selectLoadError(failed)).toBe('not JSON');
+
+    const reset = stateWith([reportLoaded(realReport), reportResetToSample()]);
+    expect(reset.traces.report.sample).toBe(true);
+    expect(reset.traces.selectedJudgeId).toBe('relevance');
+    expect(selectLoadError(reset)).toBeNull();
+  });
+});

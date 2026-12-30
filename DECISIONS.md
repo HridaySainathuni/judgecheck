@@ -266,3 +266,51 @@ it. Naming the controls and regions makes the page usable with a
 keyboard and screen reader, and the component tests keep those labels
 and the empty state from silently regressing when run locally. Loading a real report JSON
 remains the next dashboard step, after a JSON export exists.
+
+## JSON report export in the dashboard shape, loaded by file input
+
+Date: 2026-12-30
+
+Choice: the CLI gains `--json PATH`, which writes the same run as a
+JSON report alongside the HTML report. `build_json_report` and
+`render_json_report` in `src/judgecheck/cli.py` build it as a pure
+function: `schema` (`judgecheck.report`), `schema_version` (1),
+`sample` (false for a real run), and a `judges` list whose entries
+carry an id and label, a summary (total, passes, pass rate, Wilson
+95% interval), and one result per trace (trace id, PASS/FAIL verdict,
+rationale, input, output, model). That is the dashboard sample
+fixture shape plus the schema fields, and the fixture generator now
+builds the sample through the same function with `sample: true` and
+the sample label, so the two shapes cannot drift. The dashboard loads
+a real export through a Load report JSON file input: the file is read
+in the browser, `validateReport` checks the schema, version, and the
+fields the page reads, a bad file shows a named error and leaves the
+current report on screen, and Back to sample data returns to the
+labelled fixture. `TraceResult` gains input, output, and model fields
+so a result carries what was judged.
+
+Alternatives considered:
+
+- Replacing the HTML positional output with JSON when the path ends in
+  `.json`. Magic by file extension hides which report a run wrote, and
+  a user who wants both would judge twice and pay for two LLM runs.
+- A separate `judgecheck export` subcommand. The export is the same run
+  rendered twice, not a new operation, and a subcommand would break the
+  two-positional-argument CLI the GitHub Action and examples rely on.
+- Fetching a report from a documented path such as `/report.json` in
+  the dashboard. That needs the file copied into the dashboard build
+  or a server to serve it; a file input works with the static build
+  and the report never leaves the browser.
+- Accepting any JSON with a `judges` list and no schema check. A wrong
+  file would render as empty or broken state instead of a named error,
+  and a future breaking shape change would fail silently.
+
+Why: one run should produce both the human HTML report and the machine
+JSON report, from one pure builder the sample fixture also uses, so
+sample and real data stay in exactly one shape and only the sample
+flag and label differ. The schema and version fields let the dashboard
+reject files it cannot read with a reason, and the file input keeps
+the dashboard a static local page with no backend. Honest limits: the
+CLI still runs one judge per run, so a real export has one judge
+entry even though the shape accepts several, and the dashboard CI job
+is still not wired up, so dashboard tests run locally.

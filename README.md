@@ -164,6 +164,21 @@ Pass rate: 50.0%
 Wilson 95% interval: 0.095 – 0.905
 ```
 
+Add `--json PATH` to also write the same run as a JSON report:
+
+```bash
+judgecheck traces.jsonl report.html --json report.json
+```
+
+The JSON report is the dashboard shape: `schema` (`judgecheck.report`)
+and `schema_version` (1) fields, `sample: false` for a real run, and a
+`judges` list with one entry per judge that ran. Each judge entry has
+an `id` and `label`, a `summary` (total, passes, pass rate, Wilson 95%
+interval), and one result per trace (trace id, PASS or FAIL verdict,
+rationale, input, output, model). Load `report.json` in the dashboard
+below to explore it. `build_json_report` and `render_json_report` in
+`judgecheck.cli` build the same shape for library use.
+
 For library use, `main` in `judgecheck.cli` accepts a judge to run instead of the default `RelevanceJudge`, and `render_report` is a pure function that takes the per-trace results and the summary numbers and returns the report as an HTML string. See DECISIONS.md for why the CLI is built this way.
 
 ## GitHub Action
@@ -194,7 +209,7 @@ A full example workflow, including uploading the report as an artifact, is in [e
 
 ## Dashboard
 
-A React + Redux Toolkit trace explorer lives in [dashboard/](dashboard/README.md). It loads a sample report fixture generated from the sample traces, with judge selection and text and verdict filtering over Redux state. The fixture is sample data, not a measured eval result. Run it with:
+A React + Redux Toolkit trace explorer lives in [dashboard/](dashboard/README.md). It starts on a sample report fixture generated from the sample traces, and its Load report JSON file input loads a real report exported with the CLI `--json` flag, with judge selection and text and verdict filtering over Redux state. The fixture is sample data, not a measured eval result, and it stays labelled sample until a real report replaces it. Run it with:
 
 ```bash
 cd dashboard
@@ -202,8 +217,8 @@ npm ci
 npm run dev
 ```
 
-Then open the URL Vite prints. No screenshot is committed: the only
-report the dashboard can load today is the labelled sample fixture, so a
+Then open the URL Vite prints. No screenshot is committed: the report
+the dashboard shows by default is the labelled sample fixture, so a
 screenshot would show sample numbers that could be quoted out of context
 as if they were a measured eval. What the page shows instead, top to
 bottom:
@@ -211,10 +226,15 @@ bottom:
 - The heading `judgecheck dashboard` and a note naming the data as
   sample data generated from `examples/sample_traces.jsonl`, not a real
   model run.
-- A Filters section: a Judge select (RelevanceJudge or GroundingJudge
-  sample results), a Search traces box matching trace id, input, output,
-  and rationale, a Verdict select (All, PASS, or FAIL), and a Clear
-  filters button.
+- A Load a report section: a Load report JSON file input. Pick a
+  `report.json` exported by the CLI and the page switches to that
+  report, resets the filters, and drops the sample label. A file with
+  the wrong schema or schema version shows an error and leaves the
+  current report on screen. Back to sample data returns to the
+  labelled fixture.
+- A Filters section: a Judge select, a Search traces box matching
+  trace id, input, output, and rationale, a Verdict select (All, PASS,
+  or FAIL), and a Clear filters button.
 - A Summary section for the selected judge: total traces, passes, pass
   rate, the Wilson 95% interval, and how many traces the current filters
   show. For the sample fixture that reads 6 total traces and, for
@@ -225,15 +245,13 @@ bottom:
   table is replaced by an empty state saying so, with a button that
   clears the filters and shows every trace again.
 
-Usage: pick a judge to switch the summary and rows, type in the search
-box or pick a verdict to narrow the rows, and clear the filters to get
-all six sample traces back. Every control has a label, the sections are
-named regions, and the table has a caption and column headers, so the
-page works with a keyboard and a screen reader. Loading a real report
-file is not done yet: the Python CLI writes a static HTML report, not
-JSON, so there is no real report JSON to load. See
-[dashboard/README.md](dashboard/README.md) for the fixture shape and how
-to regenerate it.
+Usage: load a report JSON or stay on the sample, pick a judge to
+switch the summary and rows, type in the search box or pick a verdict
+to narrow the rows, and clear the filters to get every trace back.
+Every control has a label, the sections are named regions, and the
+table has a caption and column headers, so the page works with a
+keyboard and a screen reader. See [dashboard/README.md](dashboard/README.md)
+for the report shape and how to regenerate the sample fixture.
 
 ## What it will do
 
