@@ -2,8 +2,10 @@
 
 Loads traces from a JSONL file, runs a judge over them, computes the
 pass rate with a Wilson interval, and writes a static HTML report.
-The judge is injectable: pass ``judge`` to :func:`main` (used by
-tests) or leave it out to build the default
+With ``--json PATH`` it also writes the same run as a JSON report in
+the dashboard shape (see :func:`build_json_report`). The judge is
+injectable: pass ``judge`` to :func:`main` (used by tests) or leave
+it out to build the default
 :class:`~judgecheck.judges.RelevanceJudge`, which reads the
 ``ANTHROPIC_API_KEY`` environment variable.
 """
@@ -12,6 +14,8 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -24,14 +28,126 @@ from judgecheck.stats import wilson_interval
 PASS_LABEL = "PASS"
 FAIL_LABEL = "FAIL"
 
+# JSON report identity. Bump the version only on a breaking shape
+# change; the dashboard rejects versions it does not know.
+REPORT_SCHEMA = "judgecheck.report"
+REPORT_SCHEMA_VERSION = 1
+
 
 @dataclass
 class TraceResult:
-    """One trace plus the judge's verdict and rationale for it."""
+    """One trace plus the judge's verdict and rationale for it.
+
+    ``input``, ``output``, and ``model`` carry what was judged so the
+    JSON report (and the dashboard reading it) can show it. They
+    default empty for callers that only have a verdict.
+    """
 
     trace_id: str
     verdict: bool
     rationale: str
+    input: str = ""
+    output: str = ""
+    model: str | None = None
+
+
+def _trace_input(trace: TraceRecord) -> str:
+    """Return the text the trace was asked to answer.
+
+    Same rule the judges use: the last user message when the trace
+    has one, otherwise every message's content joined.
+    """
+    user_messages = [
+        message.get("content", "")
+        for message in trace.messages
+        if message.get("role") == "user"
+    ]
+    if user_messages:
+        return str(user_messages[-1])
+    return "\n".join(str(message.get("content", "")) for message in trace.messages)
+
+
+def judge_id_for(judge: Judge) -> str:
+    """Return a stable slug for a judge, e.g. ``relevance``.
+
+    Derived from the class name: ``RelevanceJudge`` becomes
+    ``relevance`` and ``SampleKeywordJudge`` becomes
+    ``sample-keyword``.
+    """
+    name = type(judge).__name__.lstrip("_")
+    slug = re.sub(r"(?<!^)(?=[A-Z])", "-", name).lower()
+    if slug.endswith("-judge"):
+        slug = slug[: -len("-judge")]
+    return slug or "judge"
+
+
+def _judge_section(
+    judge_id: str, label: str, results: Sequence[TraceResult]
+) -> dict:
+    passes = sum(1 for result in results if result.verdict)
+    total = len(results)
+    lower, upper = wilson_interval(passes, total)
+    return {
+        "id": judge_id,
+        "label": label,
+        "summary": {
+            "total": total,
+            "passes": passes,
+            "pass_rate": round(passes / total, 4) if total else None,
+            "wilson_95": [round(lower, 3), round(upper, 3)],
+        },
+        "results": [
+            {
+                "trace_id": result.trace_id,
+                "verdict": PASS_LABEL if result.verdict else FAIL_LABEL,
+                "rationale": result.rationale,
+                "input": result.input,
+                "output": result.output,
+                "model": result.model,
+            }
+            for result in results
+        ],
+    }
+
+
+def build_json_report(
+    judges: Sequence[tuple[str, str, Sequence[TraceResult]]],
+    *,
+    sample: bool = False,
+    label: str | None = None,
+) -> dict:
+    """Build a JSON report dict in the dashboard shape.
+
+    ``judges`` is one ``(judge_id, label, results)`` triple per judge
+    that ran. The shape matches the dashboard sample fixture
+    (``dashboard/src/data/sample-report.json``) plus ``schema`` and
+    ``schema_version`` fields naming the format. ``sample`` stays
+    ``False`` for a real run; only labelled sample data sets it, with
+    a ``label`` saying so. Pure function: no I/O, no LLM calls.
+    """
+    report: dict = {
+        "schema": REPORT_SCHEMA,
+        "schema_version": REPORT_SCHEMA_VERSION,
+        "sample": sample,
+    }
+    if label is not None:
+        report["label"] = label
+    report["judges"] = [
+        _judge_section(judge_id, judge_label, results)
+        for judge_id, judge_label, results in judges
+    ]
+    return report
+
+
+def render_json_report(
+    judges: Sequence[tuple[str, str, Sequence[TraceResult]]],
+    *,
+    sample: bool = False,
+    label: str | None = None,
+) -> str:
+    """Return :func:`build_json_report` as a JSON string."""
+    report = build_json_report(judges, sample=sample, label=label)
+    return json.dumps(report, indent=2) + "\n"
 
 
 def render_report(
@@ -100,6 +216,9 @@ def run(traces: Sequence[TraceRecord], judge: Judge) -> list[TraceResult]:
                 trace_id=trace.trace_id,
                 verdict=judgement.verdict,
                 rationale=judgement.rationale,
+                input=_trace_input(trace),
+                output=trace.output,
+                model=trace.model,
             )
         )
     return results
@@ -119,6 +238,16 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "output",
         help="Path of the HTML report to write",
+    )
+    parser.add_argument(
+        "--json",
+        dest="json_output",
+        metavar="PATH",
+        default=None,
+        help=(
+            "Also write the run as a JSON report at PATH, in the "
+            "dashboard shape (schema judgecheck.report)"
+        ),
     )
     return parser.parse_args(argv)
 
@@ -141,6 +270,11 @@ def main(argv: Sequence[str] | None = None, judge: Judge | None = None) -> int:
         results, passes=passes, total=total, lower=lower, upper=upper
     )
     Path(args.output).write_text(report, encoding="utf-8")
+    if args.json_output is not None:
+        json_report = render_json_report(
+            [(judge_id_for(judge), type(judge).__name__, results)]
+        )
+        Path(args.json_output).write_text(json_report, encoding="utf-8")
     return 0
 
 

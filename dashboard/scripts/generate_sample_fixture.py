@@ -22,15 +22,14 @@ Run from the repo root:
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from judgecheck.cli import TraceResult, render_json_report  # noqa: E402
 from judgecheck.ingest import load_jsonl  # noqa: E402
-from judgecheck.stats import wilson_interval  # noqa: E402
 
 TRACES = REPO_ROOT / "examples" / "sample_traces.jsonl"
 OUTPUT = REPO_ROOT / "dashboard" / "src" / "data" / "sample-report.json"
@@ -67,49 +66,41 @@ def grounding_result(trace) -> tuple[bool, str]:
     return False, "Sample judge: output does not answer from the sample input."
 
 
-def judge_report(judge_id: str, label: str, traces, rule) -> dict:
+def judge_results(traces, rule) -> list[TraceResult]:
     results = []
     for trace in traces:
         verdict, rationale = rule(trace)
         results.append(
-            {
-                "trace_id": trace.trace_id,
-                "verdict": "PASS" if verdict else "FAIL",
-                "rationale": rationale,
-                "input": trace.messages[0]["content"] if trace.messages else "",
-                "output": trace.output,
-                "model": trace.model,
-            }
+            TraceResult(
+                trace_id=trace.trace_id,
+                verdict=verdict,
+                rationale=rationale,
+                input=trace.messages[0]["content"] if trace.messages else "",
+                output=trace.output,
+                model=trace.model,
+            )
         )
-    passes = sum(1 for r in results if r["verdict"] == "PASS")
-    total = len(results)
-    lower, upper = wilson_interval(passes, total)
-    return {
-        "id": judge_id,
-        "label": label,
-        "summary": {
-            "total": total,
-            "passes": passes,
-            "pass_rate": round(passes / total, 4) if total else None,
-            "wilson_95": [round(lower, 3), round(upper, 3)],
-        },
-        "results": results,
-    }
+    return results
 
 
 def main() -> int:
     traces = load_jsonl(str(TRACES))
-    report = {
-        "sample": True,
-        "label": "Sample data generated from examples/sample_traces.jsonl. "
-        "Not a real model run and not a measured eval result.",
-        "judges": [
-            judge_report("relevance", "RelevanceJudge", traces, relevance_result),
-            judge_report("grounding", "GroundingJudge", traces, grounding_result),
+    # Built through the same code path as a real CLI JSON export, so
+    # the fixture shape can never drift from the exported shape. The
+    # only differences are sample=True and the sample label.
+    report = render_json_report(
+        [
+            ("relevance", "RelevanceJudge", judge_results(traces, relevance_result)),
+            ("grounding", "GroundingJudge", judge_results(traces, grounding_result)),
         ],
-    }
+        sample=True,
+        label=(
+            "Sample data generated from examples/sample_traces.jsonl. "
+            "Not a real model run and not a measured eval result."
+        ),
+    )
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    OUTPUT.write_text(report, encoding="utf-8")
     print(f"Wrote sample fixture to {OUTPUT}")
     return 0
 

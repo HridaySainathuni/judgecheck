@@ -1,4 +1,6 @@
 {
+  "schema": "judgecheck.report",
+  "schema_version": 1,
   "sample": true,
   "label": "Sample data generated from examples/sample_traces.jsonl. Not a real model run and not a measured eval result.",
   "judges": [
